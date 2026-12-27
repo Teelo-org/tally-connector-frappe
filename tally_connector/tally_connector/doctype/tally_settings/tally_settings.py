@@ -10,14 +10,16 @@ from frappe.utils import cint
 
 INBOUND_DOCUMENTS = ("Payment Entry (Pay)", "Payment Entry (Receive)")
 VOUCHER_DOCUMENTS = ("Purchase Invoice", "Debit Note", "Sales Invoice", "Credit Note")
-# Each document moves one way only: masters and invoices are ERPNext's, payments are Tally's. A
-# direction is offered as a choice only once both ways are built and proven for a document.
+# Each document moves one way only. Masters and invoices are ERPNext's. Payments default to Tally's, but a
+# site where payments are entered in ERPNext can send them to Tally instead (one way, never both).
 FIXED_DIRECTIONS = {
 	**dict.fromkeys(
 		("Supplier", "Customer", "Item Group", "UOM", "Item", *VOUCHER_DOCUMENTS), "ERPNext to Tally"
 	),
 	**dict.fromkeys(INBOUND_DOCUMENTS, "Tally to ERPNext"),
 }
+# Documents whose one direction the site chooses; FIXED_DIRECTIONS holds their default.
+CHOOSABLE_DIRECTIONS = {document: ("Tally to ERPNext", "ERPNext to Tally") for document in INBOUND_DOCUMENTS}
 # Documents whose Sync Rule can choose the voucher number and Reference No., with Tally's own
 # type for each and whether the connector sends a number when the rule leaves it blank.
 NUMBERED_DOCUMENTS = {
@@ -134,7 +136,10 @@ class TallySettings(Document):
 	def _validate_sync_rules(self):
 		seen = set()
 		for row in self.get("sync_rules") or []:
-			if row.document in FIXED_DIRECTIONS:
+			if row.document in CHOOSABLE_DIRECTIONS:
+				if row.direction not in CHOOSABLE_DIRECTIONS[row.document]:
+					row.direction = FIXED_DIRECTIONS[row.document]
+			elif row.document in FIXED_DIRECTIONS:
 				row.direction = FIXED_DIRECTIONS[row.document]
 			if (row.get("tally_voucher_type") or "").strip() and (
 				row.direction != "ERPNext to Tally" or row.document not in VOUCHER_DOCUMENTS

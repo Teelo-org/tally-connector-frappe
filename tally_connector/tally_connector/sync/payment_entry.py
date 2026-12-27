@@ -16,6 +16,7 @@ from tally_connector.tally_connector.sync.outbox import (
 	strip_copied_tally_identity,
 	voucher_remote_id,
 )
+from tally_connector.tally_connector.voucher_model import AGAINST_REF
 from tally_connector.tally_connector.xml_builder import payment_voucher
 
 DOCTYPE = "Payment Entry"
@@ -34,6 +35,13 @@ class PaymentEntryAdapter(documents.DocumentAdapter):
 	def rule_document(self, doc) -> str:
 		return payment_rule_document(doc.payment_type)
 
+	def standard_voucher_type(self, doc) -> str:
+		return "Receipt" if doc.payment_type == "Receive" else "Payment"
+
+	def supports(self, doc) -> bool:
+		# Internal Transfer has no party; it is not a Payment or Receipt voucher.
+		return doc.payment_type in ("Pay", "Receive")
+
 	def before_sync(self, doc) -> None:
 		if doc.get("amended_from"):
 			strip_copied_tally_identity(doc)
@@ -49,6 +57,8 @@ class PaymentEntryAdapter(documents.DocumentAdapter):
 			narration=payload["narration"],
 			remote_id=payload["remote_id"],
 			voucher_type=payload["voucher_type"],
+			receive=payload["payment_type"] == "Receive",
+			bills=payload.get("bills") or [],
 		)
 		return documents.Built(payload, voucher)
 
@@ -101,15 +111,19 @@ def build_payment_payload(pe, settings) -> dict:
 				"to Tally would create a duplicate voucher there."
 			)
 		)
-	if pe.payment_type != "Pay":
+	if pe.payment_type not in ("Pay", "Receive"):
 		raise MappingError(
-			_("Milestone A only posts Payment vouchers. Use Payment Type = Pay (not {0}).").format(
-				pe.payment_type
-			)
+			_("Only Pay and Receive Payment Entries become Tally vouchers (not {0}).").format(pe.payment_type)
 		)
+	receive = pe.payment_type == "Receive"
 	assert_company_mapped(pe.company, settings)
 
-	amount = flt(pe.paid_amount)
+	# The party's side in company currency: what was paid out, or what was received.
+	amount = flt(pe.base_received_amount if receive else pe.paid_amount)
+	if receive and (pe.paid_from_account_currency or "") != (pe.paid_to_account_currency or ""):
+		raise MappingError(_("Foreign currency receipts are not supported yet."))
+	if not receive and (pe.paid_from_account_currency or "") != (pe.paid_to_account_currency or ""):
+		raise MappingError(_("Foreign currency payments are not supported yet."))
 	if amount <= 0:
 		raise MappingError(_("Paid Amount must be greater than zero."))
 
@@ -124,13 +138,19 @@ def build_payment_payload(pe, settings) -> dict:
 		raise MappingError(
 			_("Only Customer and Supplier parties are supported (got {0}).").format(pe.party_type)
 		)
-	if not pe.paid_from:
-		raise MappingError(_("Paid From account is required to map the Tally cash/bank ledger."))
+	cash_account = pe.paid_to if receive else pe.paid_from
+	if not cash_account:
+		raise MappingError(
+			_("{0} account is required to map the Tally cash/bank ledger.").format(
+				_("Paid To") if receive else _("Paid From")
+			)
+		)
 
 	# Account leg first: it is a cheap, local, side-effect-free check. Resolving the
 	# party leg can queue a master sync (a real side effect), so it only happens once
 	# we know the rest of the voucher is postable.
-	cash_ledger = resolve_cash_ledger(pe, settings)
+	cash_ledger = resolve_cash_ledger(pe, settings, cash_account)
+	bills, bill_logs = bill_allocations(pe, amount)
 	party_ledger, waiting_on_sync_log = resolve_party_or_queue_master(pe, settings)
 	remote_id = voucher_remote_id("Payment Entry", pe.name, settings.tally_company)
 	narration = pe.remarks or f"ERPNext Payment Entry {pe.name}"
@@ -151,8 +171,46 @@ def build_payment_payload(pe, settings) -> dict:
 		"party_type": pe.party_type,
 		"party": pe.party,
 		"paid_from": pe.paid_from,
+		"paid_to": pe.paid_to,
+		"bills": bills,
 		"waiting_on_sync_log": waiting_on_sync_log or "",
+		"depends_on_logs": bill_logs,
 	}
+
+
+BILL_DOCTYPES = {
+	"Sales Invoice": "tally_connector.tally_connector.sync.sales_invoice._original_bill",
+	"Purchase Invoice": "tally_connector.tally_connector.sync.purchase_invoice._original_bill",
+}
+
+
+def bill_allocations(pe, amount: float) -> tuple[list[dict], list[str]]:
+	"""
+	(bill-wise references for the party line, Sync Logs of invoices still on their way to Tally).
+
+	Each allocated invoice becomes an Agst Ref to the bill name Tally holds for it; an invoice Tally
+	never got is refused, since an Agst Ref to an unknown bill opens a new one. What is left over
+	(an advance, or no references) goes On Account. Allocations are in company currency.
+	"""
+	bills: list[dict] = []
+	waits: list[str] = []
+	allocated = 0.0
+	for row in pe.get("references") or []:
+		path = BILL_DOCTYPES.get(row.reference_doctype)
+		value = flt(row.allocated_amount) * (flt(row.get("exchange_rate")) or 1.0)
+		value = flt(value, 2)
+		if not path or value <= 0:
+			continue
+		bill_ref, logs = frappe.get_attr(path)(row.reference_name)
+		bills.append({"name": bill_ref, "amount": value, "bill_type": AGAINST_REF})
+		waits.extend(logs)
+		allocated += value
+	remainder = flt(amount - allocated, 2)
+	if bills and remainder > 0:
+		bills.append({"name": pe.name[:100], "amount": remainder, "bill_type": "On Account"})
+	elif bills and remainder < 0:
+		raise MappingError(_("Allocated amounts are more than the payment amount."))
+	return bills, waits
 
 
 def assert_company_mapped(erp_company: str, settings):
@@ -231,11 +289,12 @@ def resolve_party_or_queue_master(pe, settings) -> tuple[str, str]:
 	return ledger_name, result.get("log_name") or ""
 
 
-def resolve_cash_ledger(pe, settings) -> str:
+def resolve_cash_ledger(pe, settings, account: str | None = None) -> str:
 	"""Cash/Bank leg still requires an explicit, human-made mapping -- Accounts are
 	out of scope for auto-sync and always hard-fail when unmapped."""
 	from tally_connector.tally_connector.sync.mapping import resolve_mapped_ledgers
 
+	account = account or pe.paid_from
 	tally_company = (settings.tally_company or "").strip()
-	resolved = resolve_mapped_ledgers([("Account", pe.paid_from)], tally_company=tally_company)
-	return resolved[("Account", pe.paid_from)]
+	resolved = resolve_mapped_ledgers([("Account", account)], tally_company=tally_company)
+	return resolved[("Account", account)]

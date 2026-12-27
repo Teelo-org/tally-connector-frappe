@@ -13,7 +13,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from tally_connector.tally_connector.doctype.tally_settings.tally_settings import FIXED_DIRECTIONS
+from tally_connector.tally_connector.doctype.tally_settings.tally_settings import (
+	CHOOSABLE_DIRECTIONS,
+	FIXED_DIRECTIONS,
+)
 from tally_connector.tally_connector.sync import circuit
 from tally_connector.tally_connector.sync.outbox import process_sync_log
 from tally_connector.tally_connector.tally_client import build_auth_headers_from_settings
@@ -49,8 +52,22 @@ class TestDirections(IntegrationTestCase):
 				"enabled": 1,
 			}
 			for d, w in FIXED_DIRECTIONS.items()
+			if d not in CHOOSABLE_DIRECTIONS
 		]
-		self.assertEqual(self.save(asked), FIXED_DIRECTIONS)
+		self.assertEqual(
+			self.save(asked), {d: w for d, w in FIXED_DIRECTIONS.items() if d not in CHOOSABLE_DIRECTIONS}
+		)
+
+	def test_a_site_can_send_payments_to_tally_instead(self):
+		got = self.save(
+			[
+				{"document": "Payment Entry (Pay)", "direction": "ERPNext to Tally", "enabled": 1},
+				{"document": "Payment Entry (Receive)", "direction": "ERPNext to Tally", "enabled": 1},
+			]
+		)
+		self.assertEqual(
+			got, {"Payment Entry (Pay)": "ERPNext to Tally", "Payment Entry (Receive)": "ERPNext to Tally"}
+		)
 
 	def test_payments_come_from_tally_and_masters_and_invoices_go_to_it(self):
 		got = self.save(
