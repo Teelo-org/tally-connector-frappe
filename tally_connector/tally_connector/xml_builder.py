@@ -172,8 +172,21 @@ def payment_voucher(
 	narration: str,
 	remote_id: str = "",
 	voucher_type: str = "Payment",
+	receive: bool = False,
+	bills: list[dict] | None = None,
 ) -> TallyVoucher:
-	"""The Payment voucher a Payment Entry payload describes: Dr party, Cr cash/bank."""
+	"""
+	The voucher a Payment Entry payload describes. Pay: Dr party, Cr cash/bank. Receive (a Receipt):
+	Dr cash/bank, Cr party.
+
+	bills: {name, amount, bill_type} bill-wise references on the party line, amount positive; each
+	takes the party line's side. Empty: no bill allocation, as before.
+	"""
+	party_debit = -amount if receive else amount
+	sign = -1 if receive else 1
+	allocations = tuple(
+		BillAllocation(bill["name"], sign * float(bill["amount"]), bill["bill_type"]) for bill in bills or ()
+	)
 	return TallyVoucher(
 		voucher_type=voucher_type,
 		date=date,
@@ -182,8 +195,8 @@ def payment_voucher(
 		remote_id=remote_id,
 		view=ACCOUNTING_VIEW,
 		ledger_lines=(
-			LedgerLine(party_ledger, amount, is_party=True),
-			LedgerLine(cash_ledger, -amount),
+			LedgerLine(party_ledger, party_debit, is_party=True, bills=allocations),
+			LedgerLine(cash_ledger, -party_debit),
 		),
 	)
 

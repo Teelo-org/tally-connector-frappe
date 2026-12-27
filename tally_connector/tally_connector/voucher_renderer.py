@@ -250,6 +250,21 @@ def _invoice_voucher(v: TallyVoucher) -> str:
 					</VOUCHER>"""
 
 
+def _accounting_bills(line, view: str) -> str:
+	"""Bill-wise references on an accounting-view party leg (a Receipt or Payment pushed from ERPNext)."""
+	if not line.is_party or not line.bills:
+		return ""
+	return "".join(
+		f"""
+							<BILLALLOCATIONS.LIST>
+								<NAME>{xml_text(bill.name)}</NAME>
+								<BILLTYPE>{xml_text(bill.bill_type)}</BILLTYPE>
+								<AMOUNT>{tally_amount(bill.amount, view=view)}</AMOUNT>
+							</BILLALLOCATIONS.LIST>"""
+		for bill in line.bills
+	)
+
+
 def _accounting_voucher(v: TallyVoucher) -> str:
 	if v.inventory_lines:
 		raise NotImplementedError("Stock lines in an accounting-view voucher are not written yet.")
@@ -257,7 +272,7 @@ def _accounting_voucher(v: TallyVoucher) -> str:
 		f"""						<ALLLEDGERENTRIES.LIST>
 							<LEDGERNAME>{xml_text(line.ledger)}</LEDGERNAME>
 							<ISDEEMEDPOSITIVE>{deemed_positive(line, view=v.view)}</ISDEEMEDPOSITIVE>
-							<AMOUNT>{tally_amount(line.amount, view=v.view)}</AMOUNT>
+							<AMOUNT>{tally_amount(line.amount, view=v.view)}</AMOUNT>{_accounting_bills(line, v.view)}
 						</ALLLEDGERENTRIES.LIST>"""
 		for line in v.ledger_lines
 	)
