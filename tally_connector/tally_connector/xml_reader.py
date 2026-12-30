@@ -126,6 +126,8 @@ class StockItemRecord:
 	base_unit: str = ""
 	guid: str = ""
 	alter_id: str = ""
+	closing_quantity: str = ""  # as Tally writes it, with its unit: "12 Nos"
+	closing_value: float = 0.0  # debit positive
 
 
 def parse_stock_items(xml: str) -> list[StockItemRecord]:
@@ -147,6 +149,8 @@ def parse_stock_items(xml: str) -> list[StockItemRecord]:
 				base_unit=_direct_text(el, "BASEUNITS"),
 				guid=_direct_text(el, "GUID"),
 				alter_id=_direct_text(el, "ALTERID"),
+				closing_quantity=_direct_text(el, "CLOSINGBALANCE").strip(),
+				closing_value=_debit_positive(_direct_text(el, "CLOSINGVALUE"))[0],
 			)
 		)
 	return records

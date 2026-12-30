@@ -999,6 +999,27 @@ def build_open_bills_xml(company: str, as_on) -> str:
 	)
 
 
+def build_ledger_snapshot_xml(company: str, as_on) -> str:
+	"""Every ledger, whatever its group, with its details and its closing balance as on ``as_on``."""
+	return _as_on_export_xml(
+		company, "ERPNextLedgerSnapshot", "Ledger", (*LEDGER_FETCH_FIELDS, "CLOSINGBALANCE"), as_on
+	)
+
+
+def build_stock_items_collection_xml(company: str, as_on) -> str:
+	"""
+	Every stock item with its group, unit and closing quantity and value as on ``as_on``. Same shape as the
+	ledger and bill reads above; not yet run against a live Tally.
+	"""
+	return _as_on_export_xml(
+		company,
+		"ERPNextStockItems",
+		"StockItem",
+		("Name", "Parent", "BaseUnits", "GUID", "AlterId", "ClosingBalance", "ClosingValue"),
+		as_on,
+	)
+
+
 def build_companies_collection_xml() -> str:
 	"""
 	List companies Tally will name in XML.

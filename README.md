@@ -23,6 +23,7 @@ Tally Connector is a Frappe app for businesses that run operations in ERPNext wh
 - **Fits your Tally.** Custom voucher types, manual or automatic numbering, godowns, batches, foreign currency and several companies.
 - **Masters already in Tally.** Parties, items and units are matched to existing Tally masters first; whether missing ones are created is your choice.
 - **Balance check.** The Tally Balance Comparison report sets each party's balance in ERPNext beside its balance in Tally.
+- **Read the books before you load.** **Tally > Download Tally Books** in Tally Settings gives a company's ledgers, open bills and stock items in one Excel file. It only reads Tally, and works before the connector is enabled.
 
 ## What it syncs
 

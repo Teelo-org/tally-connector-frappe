@@ -276,3 +276,24 @@ def import_mapping_csv(content: str):
 	from tally_connector.tally_connector.sync.mapping_csv import import_mapping_csv as _import
 
 	return _import(content)
+
+
+@frappe.whitelist()
+def tally_books_companies():
+	"""The Tally companies download_tally_books can read: every one named in Tally Settings, enabled or not."""
+	_require_settings_write()
+	from tally_connector.tally_connector.sync.tally_books import known_companies
+
+	return known_companies()
+
+
+@frappe.whitelist()
+def download_tally_books(tally_company: str, as_on: str | None = None):
+	"""Ledgers, open bills and stock items of a Tally company as an Excel file. Only reads Tally."""
+	_require_settings_write()
+	from tally_connector.tally_connector.sync.tally_books import workbook
+
+	filename, content = workbook(tally_company, as_on)
+	frappe.response["filename"] = filename
+	frappe.response["filecontent"] = content
+	frappe.response["type"] = "binary"
