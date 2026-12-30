@@ -19,6 +19,11 @@ frappe.ui.form.on("Tally Settings", {
 				() => pull_tally_payments(),
 				__("Tally")
 			);
+			frm.add_custom_button(
+				__("Download Tally Books"),
+				() => download_tally_books(),
+				__("Tally")
+			);
 		}
 	},
 	fetch_tally_companies(frm) {
@@ -143,6 +148,48 @@ function pull_tally_payments() {
 		__("Pull Payments from Tally"),
 		__("Pull")
 	);
+}
+
+function download_tally_books() {
+	frappe.call({
+		method: "tally_connector.tally_connector.api.tally_books_companies",
+		callback(r) {
+			const companies = r.message || [];
+			if (!companies.length) {
+				frappe.msgprint(__("Add the Tally company in Tally Settings and save first."));
+				return;
+			}
+			frappe.prompt(
+				[
+					{
+						fieldname: "tally_company",
+						fieldtype: "Select",
+						label: __("Tally Company"),
+						options: companies.join("\n"),
+						default: companies[0],
+						reqd: 1,
+					},
+					{
+						fieldname: "as_on",
+						fieldtype: "Date",
+						label: __("As On"),
+						default: frappe.datetime.get_today(),
+						reqd: 1,
+						description: __(
+							"Ledgers, open bills and stock items on this date. Only reads Tally."
+						),
+					},
+				],
+				(values) =>
+					open_url_post(
+						"/api/method/tally_connector.tally_connector.api.download_tally_books",
+						values
+					),
+				__("Download Tally Books"),
+				__("Download")
+			);
+		},
+	});
 }
 
 function open_mapping_csv() {
