@@ -107,6 +107,10 @@ class DocumentAdapter:
 		"""False: this document is none of the connector's business (nothing is logged)."""
 		return True
 
+	def already_in_books(self, doc) -> bool:
+		"""True: Tally holds this in its opening balances, so it is never posted (payments still find its bill)."""
+		return False
+
 	def before_sync(self, doc) -> None:
 		"""Runs first in every sync, before the connector is even known to be on."""
 
@@ -158,6 +162,30 @@ def apply_numbering(
 	return payload
 
 
+def is_opening_invoice(doc) -> bool:
+	return doc.get("is_opening") == "Yes"
+
+
+def opening_bill_ref(doctype: str, name: str) -> str:
+	"""
+	The bill name Tally holds for an opening invoice, "" for any other invoice.
+
+	An opening invoice has no Sync Log to read the name from, and its ERPNext name may differ from
+	Tally's bill. A blank is refused, not guessed: Tally opens a new bill for an Agst Ref it does not know.
+	"""
+	row = frappe.db.get_value(doctype, name, ["is_opening", "tally_bill_ref"], as_dict=True)
+	if not row or not is_opening_invoice(row):
+		return ""
+	bill_ref = (row.tally_bill_ref or "").strip()
+	if not bill_ref:
+		raise MappingError(
+			_(
+				"{0} {1} is an opening invoice. Set its Tally Bill Reference to the bill name in Tally, then retry."
+			).format(_(doctype), name)
+		)
+	return bill_ref
+
+
 def adapter_for(doctype: str) -> DocumentAdapter:
 	if doctype not in _loaded:
 		path = ADAPTERS.get(doctype)
@@ -189,7 +217,7 @@ def on_insert(doc, method=None):
 
 def on_submit(doc, method=None):
 	adapter = adapter_for(doc.doctype)
-	if not _hook_applies(adapter, doc):
+	if not _hook_applies(adapter, doc) or adapter.already_in_books(doc):
 		return
 	if adapter.run_in_background:
 		set_source_fields(doc.doctype, doc.name, "Pending")
@@ -259,6 +287,13 @@ def _sync_document(doctype: str, name: str, trigger: str) -> dict:
 	early = adapter.not_ready(doc, manual)
 	if early is not None:
 		return early
+	if adapter.already_in_books(doc):
+		message = _(
+			"{0} {1} is an opening invoice. Tally already holds it in its opening balances, so it is not posted."
+		).format(_(doctype), name)
+		if manual:
+			frappe.throw(message)
+		return {"ok": True, "skipped": True, "message": message}
 
 	guid = already_synced(doctype, name)
 	if guid:

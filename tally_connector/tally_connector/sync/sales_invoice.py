@@ -50,6 +50,9 @@ class SalesInvoiceAdapter(documents.DocumentAdapter):
 	def rule_document(self, doc) -> str:
 		return CREDIT_NOTE if cint(doc.get("is_return")) else DOCTYPE
 
+	def already_in_books(self, doc) -> bool:
+		return documents.is_opening_invoice(doc)
+
 	def standard_voucher_type(self, doc) -> str:
 		return CREDIT_NOTE if cint(doc.get("is_return")) else VOUCHER_TYPE
 
@@ -366,13 +369,19 @@ def _original_bill(original: str) -> tuple[str, list[str]]:
 	A return against an invoice Tally never got is refused: its Agst Ref would open a new bill.
 	"""
 	log = find_log(DOCTYPE, original)
+	status, stored = (
+		frappe.db.get_value("Tally Sync Log", log, ["status", "payload"]) if log else (None, None)
+	)
+	if status != "Synced":
+		opening = documents.opening_bill_ref(DOCTYPE, original)
+		if opening:
+			return opening, []
 	if not log:
 		raise MappingError(
 			_(
 				"Sales Invoice {0} is not in Tally. Sync it first: this Credit Note goes against its bill."
 			).format(original)
 		)
-	status, stored = frappe.db.get_value("Tally Sync Log", log, ["status", "payload"])
 	bill_ref = (frappe.parse_json(stored or "{}") or {}).get("bill_ref") or original[:100]
 	return bill_ref, [] if status == "Synced" else [log]
 
