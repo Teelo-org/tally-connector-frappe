@@ -532,7 +532,12 @@ class TestCompanyList(unittest.TestCase):
 		from tally_connector.tally_connector.sync.companies import merge_company_maps
 
 		existing = [
-			{"tally_company": "POC Test Company", "erpnext_company": "FTAM", "enabled": 1},
+			{
+				"tally_company": "POC Test Company",
+				"erpnext_company": "FTAM",
+				"enabled": 1,
+				"split_sales_by_gst": 1,
+			},
 			{"tally_company": "Old Closed Co", "erpnext_company": "Old", "enabled": 0},
 		]
 		merged, added = merge_company_maps(existing, ["POC Test Company", "REP 1"])
@@ -544,6 +549,7 @@ class TestCompanyList(unittest.TestCase):
 		self.assertEqual(merged[1]["enabled"], 0)
 		self.assertEqual(added, ["REP 1"])
 		self.assertEqual(merged[2]["enabled"], 0)
+		self.assertEqual([row["split_sales_by_gst"] for row in merged], [1, 0, 0])
 
 
 if __name__ == "__main__":

@@ -30,6 +30,12 @@ from tally_connector.tally_connector.sync.outbox import (
 	narration_with_remote_id,
 	voucher_remote_id,
 )
+from tally_connector.tally_connector.sync.sales_split import (
+	SALES_GROUP,
+	is_split,
+	resolve_split_ledgers,
+	sales_group,
+)
 from tally_connector.tally_connector.voucher_model import AGAINST_REF, NEW_REF, TallyVoucher
 from tally_connector.tally_connector.xml_builder import sales_voucher
 
@@ -37,7 +43,6 @@ DOCTYPE = "Sales Invoice"
 VOUCHER_TYPE = "Sales"
 CREDIT_NOTE = "Credit Note"  # both the Sync Rule document and Tally's voucher type
 MAX_ROUNDING_DIFF = 1.0
-SALES_GROUP = "Sales Accounts"
 
 
 class SalesInvoiceAdapter(documents.DocumentAdapter):
@@ -162,12 +167,16 @@ def build_sales_invoice_payload(si, settings) -> dict:
 	missing_account = [r.idx for r in si.items if not r.income_account]
 	if missing_account:
 		raise MappingError(_("Income Account is missing on item row(s) {0}.").format(missing_account))
-	account_refs = {("Account", row.income_account) for row in si.items}
-	ledgers = resolve_mapped_ledgers(sorted(account_refs), tally_company=tally_company)
+	if is_split(tally_company):
+		sales_ledgers = resolve_split_ledgers(si, tally_company)
+	else:
+		account_refs = {("Account", row.income_account) for row in si.items}
+		ledgers = resolve_mapped_ledgers(sorted(account_refs), tally_company=tally_company)
+		sales_ledgers = {
+			row.name: (row.income_account, ledgers[("Account", row.income_account)]) for row in si.items
+		}
 	_assert_sales_ledgers(
-		{row.income_account: ledgers[("Account", row.income_account)] for row in stock_rows},
-		tally_company,
-		(settings.get("tally_sales_parent") or "").strip() or SALES_GROUP,
+		dict(sales_ledgers[row.name] for row in stock_rows), tally_company, sales_group(settings)
 	)
 	# A tax row may split into rate-wise ledgers; each part is checked like a whole row was.
 	tax_lines = resolve_tax_lines(si, taxes, tally_company)
@@ -205,7 +214,7 @@ def build_sales_invoice_payload(si, settings) -> dict:
 			"unit": unit,
 			"rate": abs(amount) / qty,
 			"amount": amount,
-			"ledger": ledgers[("Account", row.income_account)],
+			"ledger": sales_ledgers[row.name][1],
 		}
 		godown = resolve_godown(row.get("warehouse"), tally_company)
 		if godown:
@@ -225,7 +234,7 @@ def build_sales_invoice_payload(si, settings) -> dict:
 	ledger_totals: dict[str, float] = {}
 	ledger_foreign: dict[str, float] = {}
 	for row in ledger_rows:
-		ledger = ledgers[("Account", row.income_account)]
+		_source, ledger = sales_ledgers[row.name]
 		ledger_totals[ledger] = ledger_totals.get(ledger, 0.0) + flt(row.base_net_amount, 2)
 		if foreign:
 			ledger_foreign[ledger] = ledger_foreign.get(ledger, 0.0) + flt(row.net_amount, 2)
