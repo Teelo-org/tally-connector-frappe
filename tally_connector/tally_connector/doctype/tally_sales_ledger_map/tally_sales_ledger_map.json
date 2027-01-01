@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2027-01-01 12:00:00.000000",
+ "description": "Which Tally sales ledger an invoice line posts to, by its GST rate and whether the supply is Local or Central. Used only for a Tally company with Split Sales by GST on, in Tally Settings > Companies.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tally_company",
+  "gst_rate",
+  "supply",
+  "column_break_tally",
+  "tally_ledger_name",
+  "account",
+  "unique_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "tally_company",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tally Company",
+   "reqd": 1,
+   "description": "Exactly as in Tally Settings > Companies."
+  },
+  {
+   "fieldname": "gst_rate",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "GST Rate %",
+   "description": "The full rate: 18 for both CGST 9% + SGST 9% and IGST 18%. 0 for exempt, nil-rated and zero-rated lines."
+  },
+  {
+   "fieldname": "supply",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Supply",
+   "options": "Local\nCentral",
+   "reqd": 1,
+   "description": "Local: within the state (CGST and SGST). Central: to another state, SEZ or abroad (IGST)."
+  },
+  {
+   "fieldname": "column_break_tally",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tally_ledger_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tally Ledger",
+   "reqd": 1
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "label": "ERPNext Income Account",
+   "options": "Account",
+   "description": "Leave blank to cover every income account. A row for one account goes before a blank one."
+  },
+  {
+   "fieldname": "unique_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Unique Key",
+   "read_only": 1,
+   "unique": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2027-01-01 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tally Connector",
+ "name": "Tally Sales Ledger Map",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "tally_company,supply,tally_ledger_name",
+ "sort_field": "tally_company",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "tally_ledger_name"
+}

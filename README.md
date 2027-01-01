@@ -19,6 +19,7 @@ Tally Connector is a Frappe app for businesses that run operations in ERPNext wh
 - **Sales and purchases to Tally.** Sales and Purchase Invoices, Credit and Debit Notes, with the customers, suppliers, items and units they need.
 - **Payments back from Tally.** Receipts and payments entered in Tally become Payment Entries, allocated to the invoice bill by bill.
 - **GST.** CGST, SGST and IGST on rate-wise Tally ledgers, with the party's GSTIN and place of supply. Works with India Compliance.
+- **Sales ledgers by GST, if you keep them.** A company can post its sales to one ledger per GST rate and Local or Central supply. Off by default; see [Split sales by GST](#split-sales-by-gst).
 - **Verified, not assumed.** Every voucher is read back from Tally and compared with what was sent before it is marked Synced. A tax row mapped to the wrong GST ledger is refused before anything is posted.
 - **Fits your Tally.** Custom voucher types, manual or automatic numbering, godowns, batches, foreign currency and several companies.
 - **Masters already in Tally.** Parties, items and units are matched to existing Tally masters first; whether missing ones are created is your choice.
@@ -160,6 +161,18 @@ The scheduler and a background worker must be running.
 4. Map accounts in **Tally Ledger Map** and warehouses in **Tally Godown Map**. Auto-Match and CSV import do most of it.
 5. On **Documents**, add the sync rules you need, tick **Enabled** and save.
 6. Submit a document and follow it in **Tally Sync Log**.
+
+## Split sales by GST
+
+For an accountant who keeps, say, `SALES @ 18% LOCAL` and `SALES @ 18% CENTRAL` instead of one sales ledger. It is set per Tally company, is off by default, and needs India Compliance. Nobody enters anything more on an invoice.
+
+1. Create the ledgers in Tally under Sales Accounts, then click **Discover Ledgers**.
+2. In **Tally Sales Ledger Map**, add one row per GST rate and supply: two rates, Local and Central, are four rows. The rate is the full one, 18 for both CGST 9% + SGST 9% and IGST 18%.
+3. In **Tally Settings > Companies**, tick **Split Sales by GST** on the company and save.
+
+Each invoice line goes to the ledger of its own rate, so one invoice can post to several. Local is a sale with CGST and SGST, Central one with IGST; a line with no GST (rate 0) goes by its place of supply. Credit Notes use the same rows. A line with no row is refused and named in the Sync Log, never posted to a general ledger.
+
+Turning it on or off, or changing a row, affects only what is sent afterwards. A Credit Note sent after the change uses the new ledgers, even against an invoice sent before it. Purchases are not split this way.
 
 ## Known limitations
 

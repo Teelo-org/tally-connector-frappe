@@ -7,7 +7,8 @@
  "field_order": [
   "tally_company",
   "erpnext_company",
-  "enabled"
+  "enabled",
+  "split_sales_by_gst"
  ],
  "fields": [
   {
@@ -31,13 +32,21 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Enabled"
+  },
+  {
+   "default": "0",
+   "description": "Post each sales line to the ledger for its GST rate and Local or Central supply, set in Tally Sales Ledger Map. Off: every line uses its income account's own ledger.",
+   "fieldname": "split_sales_by_gst",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Split Sales by GST"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-15 08:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Tally Connector",
  "name": "Tally Company Map",

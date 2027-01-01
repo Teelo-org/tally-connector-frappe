@@ -7,7 +7,7 @@ from __future__ import annotations
 
 
 def merge_company_maps(existing: list[dict] | None, fetched_names: list[str]) -> tuple[list[dict], list[str]]:
-	"""Keep existing ERPNext maps and Enabled; append new Tally names; never drop rows."""
+	"""Keep existing ERPNext maps and switches; append new Tally names; never drop rows."""
 	by_name: dict[str, dict] = {}
 	order: list[str] = []
 	for row in existing or []:
@@ -18,6 +18,7 @@ def merge_company_maps(existing: list[dict] | None, fetched_names: list[str]) ->
 			"tally_company": name,
 			"erpnext_company": (row.get("erpnext_company") or "").strip() or None,
 			"enabled": 1 if _as_enabled(row.get("enabled", 0)) else 0,
+			"split_sales_by_gst": 1 if _as_enabled(row.get("split_sales_by_gst", 0)) else 0,
 		}
 		order.append(name)
 
@@ -26,7 +27,12 @@ def merge_company_maps(existing: list[dict] | None, fetched_names: list[str]) ->
 		name = (raw or "").strip()
 		if not name or name in by_name:
 			continue
-		by_name[name] = {"tally_company": name, "erpnext_company": None, "enabled": 0}
+		by_name[name] = {
+			"tally_company": name,
+			"erpnext_company": None,
+			"enabled": 0,
+			"split_sales_by_gst": 0,
+		}
 		order.append(name)
 		added.append(name)
 
@@ -102,6 +108,7 @@ def _row_fields(row) -> dict:
 		"tally_company": row.get("tally_company"),
 		"erpnext_company": row.get("erpnext_company"),
 		"enabled": row.get("enabled", 0),
+		"split_sales_by_gst": row.get("split_sales_by_gst", 0),
 	}
 
 

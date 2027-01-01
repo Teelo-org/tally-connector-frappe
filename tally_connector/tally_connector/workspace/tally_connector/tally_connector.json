@@ -1,7 +1,7 @@
 {
     "app": "tally_connector",
     "charts": [],
-    "content": "[{\"id\":\"tc-header\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Tally Connector</b></span>\",\"col\":12}},{\"id\":\"tc-settings\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Settings\",\"col\":4}},{\"id\":\"tc-log\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Sync Log\",\"col\":4}},{\"id\":\"tc-ledgers\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Ledger\",\"col\":4}},{\"id\":\"tc-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Ledger Map\",\"col\":4}},{\"id\":\"tc-godown-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Godown Map\",\"col\":4}},{\"id\":\"tc-tax-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Tax Ledger Map\",\"col\":4}},{\"id\":\"tc-balances\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Balance Comparison\",\"col\":4}}]",
+    "content": "[{\"id\":\"tc-header\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Tally Connector</b></span>\",\"col\":12}},{\"id\":\"tc-settings\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Settings\",\"col\":4}},{\"id\":\"tc-log\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Sync Log\",\"col\":4}},{\"id\":\"tc-ledgers\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Ledger\",\"col\":4}},{\"id\":\"tc-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Ledger Map\",\"col\":4}},{\"id\":\"tc-godown-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Godown Map\",\"col\":4}},{\"id\":\"tc-tax-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Tax Ledger Map\",\"col\":4}},{\"id\":\"tc-sales-map\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Sales Ledger Map\",\"col\":4}},{\"id\":\"tc-balances\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Tally Balance Comparison\",\"col\":4}}]",
     "creation": "2026-08-18 08:40:00.000000",
     "custom_blocks": [],
     "docstatus": 0,
@@ -15,7 +15,7 @@
     "label": "Tally Connector",
     "link_type": "DocType",
     "links": [],
-    "modified": "2026-11-30 15:00:00.000000",
+    "modified": "2027-01-01 12:00:00.000000",
     "modified_by": "Administrator",
     "module": "Tally Connector",
     "name": "Tally Connector",
@@ -74,6 +74,13 @@
             "doc_view": "List",
             "label": "Tally Tax Ledger Map",
             "link_to": "Tally Tax Ledger Map",
+            "type": "DocType"
+        },
+        {
+            "color": "Grey",
+            "doc_view": "List",
+            "label": "Tally Sales Ledger Map",
+            "link_to": "Tally Sales Ledger Map",
             "type": "DocType"
         },
         {
